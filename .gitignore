@@ -1,0 +1,10 @@
+# Waveshare demopakket (zelf te downloaden)
+ESP32-S3-CAM-OVxxxx/
+
+# Android Studio / Gradle
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
