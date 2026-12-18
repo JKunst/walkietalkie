@@ -33,8 +33,9 @@
   <div class="stat">Knopdrukken<b id="sBtn">0</b></div>
 </div>
 
-<p class="hint">MFB 1x = mic kar aan/uit &middot; Vol+ vasthouden = continu meeluisteren &middot; Vol&minus; vasthouden = kinderknop aan/uit. Niet 2x snel op MFB drukken (SD-modus).</p>
+<p class="hint">MFB 1x = meeluisteren aan/uit (blijft aan tot je weer drukt). Kinderknop aan/uit via de knop hieronder. Niet 2x snel op MFB drukken (SD-modus).</p>
 
+<button class="sec" id="btnKid">Kinderknop aan/uit</button>
 <button class="sec" id="btnCopy">Kopieer log</button>
 <button class="sec" id="btnClear">Wis log</button>
 <div id="log"></div>
@@ -46,7 +47,7 @@ const HB  = '7a3f0002-4c6b-4e2a-9b1d-2f0c1a5e9d01'; // notify: uint32 teller, 1x
 const EVT = '7a3f0003-4c6b-4e2a-9b1d-2f0c1a5e9d01'; // notify: 1 = kinderknop
 const CMD = '7a3f0004-4c6b-4e2a-9b1d-2f0c1a5e9d01'; // write: [modus, kinderknopAan]
 
-const MODES = ['uit', 'luisteren', 'continu'];
+const MODES = ['uit', 'luisteren'];
 let mode = 0, kidEnabled = true;
 let device = null, cmdChar = null;
 let lastHb = null, lastHbTime = 0, maxGap = 0, missed = 0, reconnects = 0, btnCount = 0;
@@ -135,15 +136,10 @@ $('btnAudio').onclick = async () => {
   if (!ms) { log('GEEN Media Session API'); return; }
   ms.setActionHandler('play', () => onToggle('play'));
   ms.setActionHandler('pause', () => onToggle('pause'));
-  ms.setActionHandler('nexttrack', () => {
-    btnCount++; $('sBtn').textContent = btnCount;
-    mode = 2; log('knop next -> continu'); tone([880, 880, 880], 0.08); sendCmd();
-  });
-  ms.setActionHandler('previoustrack', () => {
-    btnCount++; $('sBtn').textContent = btnCount;
-    kidEnabled = !kidEnabled; log('knop prev -> kinderknop ' + (kidEnabled ? 'aan' : 'uit'));
-    tone(kidEnabled ? [440, 550] : [330, 220]); sendCmd();
-  });
+  // Andere knoppen alleen loggen (Vol+ lang opent op Samsung Bixby, Vol- lang stuurt niets)
+  for (const a of ['nexttrack', 'previoustrack', 'seekforward', 'seekbackward', 'stop']) {
+    try { ms.setActionHandler(a, () => log('mediaknop ' + a + ' (niet gebruikt)')); } catch (e) {}
+  }
   updateUI();
   tone([523, 659, 784]);
   $('btnAudio').disabled = true;
@@ -209,6 +205,12 @@ setInterval(() => {
   if (lastHbTime) $('sHb').textContent = ((Date.now() - lastHbTime) / 1000).toFixed(0) + ' s geleden';
 }, 1000);
 
+$('btnKid').onclick = () => {
+  kidEnabled = !kidEnabled;
+  log('kinderknop ' + (kidEnabled ? 'aan' : 'uit') + ' (scherm)');
+  tone(kidEnabled ? [440, 550] : [330, 220]);
+  sendCmd();
+};
 $('btnCopy').onclick = () => navigator.clipboard.writeText(logLines.join('\n')).then(() => log('log gekopieerd'));
 $('btnClear').onclick = () => { logLines = []; try { localStorage.removeItem('fietskarLog'); } catch (e) {} log('log gewist'); };
 </script>
