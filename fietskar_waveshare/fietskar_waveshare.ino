@@ -51,6 +51,12 @@ uint32_t kidTalkUntil = 0;
 int16_t pcm[FRAME];
 int16_t stereo[FRAME * 2];
 es7210_dev_handle_t es7210 = NULL;
+
+// diagnose: niveaus per seconde, en testtoon (typ 't' in de seriële monitor)
+bool testTone = false;
+float tonePhase = 0;
+int32_t rawPeak = 0, outPeak = 0;
+double rawSum = 0; uint32_t rawCount = 0;
 uint8_t pkt[PKT_LEN];
 
 // ---- IMA ADPCM ----
@@ -102,6 +108,19 @@ float xPrev = 0, yPrev = 0;
 bool readMic() {
   size_t got = i2s.readBytes((char *)stereo, sizeof(stereo));
   if (got != sizeof(stereo)) return false;
+  for (int i = 0; i < FRAME * 2; i++) {
+    int32_t a = abs((int32_t)stereo[i]);
+    if (a > rawPeak) rawPeak = a;
+  }
+  if (testTone) {
+    for (int i = 0; i < FRAME; i++) {
+      pcm[i] = (int16_t)(8000.0f * sinf(tonePhase));
+      tonePhase += 2.0f * PI * 440.0f / RATE;
+      if (tonePhase > 2.0f * PI) tonePhase -= 2.0f * PI;
+    }
+    outPeak = 8000;
+    return true;
+  }
   for (int i = 0; i < FRAME; i++) {
     float x = 0.5f * ((float)stereo[2 * i] + (float)stereo[2 * i + 1]);   // twee mics gemiddeld
     float y = x - xPrev + 0.995f * yPrev;   // hoogdoorlaatfilter tegen DC
@@ -110,6 +129,8 @@ bool readMic() {
     if (v > 32767) v = 32767;
     if (v < -32768) v = -32768;
     pcm[i] = (int16_t)v;
+    int32_t a = abs((int32_t)pcm[i]);
+    if (a > outPeak) outPeak = a;
   }
   return true;
 }
@@ -222,6 +243,19 @@ void loop() {
     buildPacket();
     audChar->setValue(pkt, PKT_LEN);
     audChar->notify();
+  }
+
+  // diagnose
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == 't') { testTone = !testTone; Serial.printf("testtoon %s\n", testTone ? "AAN" : "uit"); }
+  }
+  static uint32_t lastDiag = 0;
+  if (now - lastDiag >= 1000) {
+    lastDiag = now;
+    Serial.printf("mic ruw piek %5ld | na filter piek %5ld | %s%s\n", (long)rawPeak, (long)outPeak,
+                  streaming ? "VERSTUURT" : "stil", testTone ? " (testtoon)" : "");
+    rawPeak = 0; outPeak = 0;
   }
 
   // hartslag

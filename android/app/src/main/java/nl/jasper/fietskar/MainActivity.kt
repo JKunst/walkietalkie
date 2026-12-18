@@ -83,7 +83,8 @@ class MainActivity : Activity() {
             appendLine("Mic kar: ${FietskarService.modeName()}   Kinderknop: ${if (s.kidEnabled) "aan" else "uit"}")
             appendLine("Laatste hartslag: $ago")
             appendLine("Grootste gat: ${"%.1f".format(s.maxGap / 1000.0)} s   Gemist: ${s.missed}   Reconnects: ${s.reconnects}")
-            append("Audio: ${s.audioPackets} pakketten, ${s.audioLost} verloren   MTU: ${s.mtu}")
+            appendLine("Audio: ${s.audioPackets} pakketten, ${s.audioLost} verloren   MTU: ${s.mtu}")
+            append("Niveau: ${s.audioPeak * 100 / 32767}%  " + "#".repeat((s.audioPeak * 30 / 32767).coerceIn(0, 30)))
         }
         logView.text = Bus.text()
     }

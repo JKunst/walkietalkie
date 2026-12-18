@@ -69,6 +69,7 @@ class FietskarService : Service() {
         @Volatile var audioPackets = 0L
         @Volatile var audioLost = 0L
         @Volatile var mtu = 23
+        @Volatile var audioPeak = 0      // hoogste niveau van het laatste stukje geluid (0..32767)
 
         private const val RATE = 16000
         private val IDX = intArrayOf(-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
@@ -249,7 +250,13 @@ class FietskarService : Service() {
             }
         }
 
-        val p = player ?: return
+        var peak = 0
+        for (i in 0 until k) { val a = kotlin.math.abs(pcm[i].toInt()); if (a > peak) peak = a }
+        audioPeak = peak
+
+        val p = player
+        if (p == null) { Bus.log("geen speler!"); return }
+        if (p.playState != AudioTrack.PLAYSTATE_PLAYING) { Bus.log("speler stond stil, opnieuw starten"); p.play() }
         val now = System.currentTimeMillis()
         if (now - lastAudioTime > 200) p.write(preroll, 0, preroll.size, AudioTrack.WRITE_NON_BLOCKING)
         lastAudioTime = now
